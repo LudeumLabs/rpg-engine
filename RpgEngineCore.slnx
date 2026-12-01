@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="src/RpgEngine.Core/RpgEngine.Core.csproj" />
+  <Project Path="tests/RpgEngine.Core.Tests/RpgEngine.Core.Tests.csproj" />
+</Solution>
