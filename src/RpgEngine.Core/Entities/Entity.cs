@@ -1,18 +1,17 @@
 ﻿namespace RpgEngine.Core;
 
 [Serializable]
-public abstract class Entity
+public abstract class Entity(
+    Guid id,
+    StatBlock stats,
+    List<Ability> abilities,
+    List<Entity> children,
+    Entity? parent = null
+)
 {
-    public Guid Id { get; init; }
-    public StatBlock Stats { get; init; } = new StatBlock();
-    public List<Entity> Children { get; init; } = [];
-
-    public Entity(params Statistic[] stats)
-        : this(Guid.NewGuid(), stats) { }
-
-    Entity(Guid id, params Statistic[] stats)
-    {
-        Id = id;
-        Stats.Statistics = stats.ToDictionary(s => s.Name, s => s);
-    }
+    public Guid Id { get; init; } = id;
+    public StatBlock Stats { get; init; } = stats;
+    public List<Ability> Abilities { get; init; } = abilities;
+    public Entity? Parent { get; init; } = parent;
+    public List<Entity> Children { get; init; } = children;
 }
