@@ -1,15 +1,9 @@
 namespace RpgEngine.Core;
 
-public abstract class Ability
+public abstract class Ability(string name, string description)
 {
-    public string Name { get; init; }
-    public string Description { get; init; }
-
-    protected Ability(string name, string description)
-    {
-        Name = name;
-        Description = description;
-    }
+    public string Name { get; init; } = name;
+    public string Description { get; init; } = description;
 
     public abstract void Execute(Entity user, Entity target);
 }
