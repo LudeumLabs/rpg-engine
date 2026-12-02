@@ -24,7 +24,7 @@ public class EntityTests
         var gameState = new GameState(player1);
         var gameMaster = new GameMaster<TestMoveData>(gameState);
 
-        gameMaster.StartGame();
+        gameMaster.StepFor(10);
         Assert.That(player1.Stats.GetStatistic("Health").Value, Is.EqualTo(0));
         Assert.That(gameMaster.CurrentTurn, Is.EqualTo(10));
     }

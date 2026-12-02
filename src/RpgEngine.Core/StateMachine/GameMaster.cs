@@ -11,9 +11,10 @@ public class GameMaster<TMoveData> where TMoveData : IMoveData
     {
         currentState = initialState;
         turnQueue = new PriorityQueue<Actor<TMoveData>, int>();
+        InitializeTurnQueue();
     }
 
-    private void InitializeTurnQueue()
+    void InitializeTurnQueue()
     {
         foreach (var actor in currentState.Entities.OfType<Actor<TMoveData>>())
         {
@@ -21,27 +22,40 @@ public class GameMaster<TMoveData> where TMoveData : IMoveData
         }
     }
 
-    public void StartGame()
+    public GameState Step()
     {
-        InitializeTurnQueue();
-        while (turnQueue.Count > 0)
+        if (turnQueue.Count == 0)
         {
-            CurrentTurn++;
-            if (CurrentTurn > MaxTurns)
-            {
-                throw new InvalidOperationException("Maximum number of turns exceeded.");
-            }
+            throw new InvalidOperationException("No actors left to take a turn.");
+        }
 
-            var currentActor = turnQueue.Dequeue();
-            var availableMoves = currentActor.GetAvailableMoves(currentState);
-            var selectedMove = currentActor.SelectMove(availableMoves, currentState);
-            var gameState = selectedMove.Execute(currentState);
-            currentState = gameState;
+        CurrentTurn++;
+        if (CurrentTurn > MaxTurns)
+        {
+            throw new InvalidOperationException("Maximum number of turns exceeded.");
+        }
 
-            if (currentActor.Stats.GetStatistic("Health").Value > 0)
-            {
-                turnQueue.Enqueue(currentActor, currentActor.Stats.GetStatistic("Speed").Value + turnQueue.Count);
-            }
+        var currentActor = turnQueue.Dequeue();
+        var availableMoves = currentActor.GetAvailableMoves(currentState);
+        var selectedMove = currentActor.SelectMove(availableMoves, currentState);
+        var gameState = selectedMove.Execute(currentState);
+        currentState = gameState;
+
+        if (currentActor.Stats.GetStatistic("Health").Value > 0)
+        {
+            turnQueue.Enqueue(currentActor, currentActor.Stats.GetStatistic("Speed").Value + turnQueue.Count);
+        }
+
+        return currentState;
+    }
+
+    public void StepFor(int steps)
+    {
+        for (int i = 0; i < steps; i++)
+        {
+            Step();
+            Console.WriteLine($"Turn {CurrentTurn} completed.");
+            Console.WriteLine($"{currentState}");
         }
     }
 }

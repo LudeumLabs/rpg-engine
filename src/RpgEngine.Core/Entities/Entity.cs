@@ -14,4 +14,9 @@ public abstract class Entity(
     public List<Ability> Abilities { get; init; } = abilities;
     public Entity? Parent { get; init; } = parent;
     public List<Entity> Children { get; init; } = children;
+
+    public override string ToString()
+    {
+        return $"Entity(Id: {Id}, Stats: {Stats}, Abilities: [{string.Join(", ", Abilities)}], Children: [{string.Join(", ", Children)}])";
+    }
 }

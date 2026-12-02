@@ -12,4 +12,9 @@ public class StatBlock
         }
         throw new KeyNotFoundException($"Statistic '{name}' not found.");
     }
+
+    public override string ToString()
+    {
+        return $"StatBlock(Statistics: [{string.Join(", ", Statistics.Values)}])";
+    }
 }

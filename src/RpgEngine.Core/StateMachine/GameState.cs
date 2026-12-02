@@ -1,3 +1,5 @@
+using System.Text;
+
 namespace RpgEngine.Core;
 
 [Serializable]
@@ -17,5 +19,16 @@ public class GameState : IEquatable<GameState>
         if (ReferenceEquals(this, other))
             return true;
         return Entities.SetEquals(other.Entities);
+    }
+
+    public override string ToString()
+    {
+        StringBuilder sb = new StringBuilder();
+        sb.AppendLine("GameState:");
+        foreach (var entity in Entities)
+        {
+            sb.AppendLine($"- {entity}");
+        }
+        return sb.ToString();
     }
 }
