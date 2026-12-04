@@ -5,14 +5,12 @@ public abstract class Entity(
     Guid id,
     StatBlock stats,
     List<Ability> abilities,
-    List<Entity> children,
-    Entity? parent = null
+    List<Entity> children
 )
 {
     public Guid Id { get; init; } = id;
     public StatBlock Stats { get; init; } = stats;
     public List<Ability> Abilities { get; init; } = abilities;
-    public Entity? Parent { get; init; } = parent;
     public List<Entity> Children { get; init; } = children;
 
     public override string ToString()

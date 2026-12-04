@@ -7,10 +7,9 @@ public abstract class Actor<TMoveData> : Entity
         Guid id,
         StatBlock stats,
         List<Ability> abilities,
-        List<Entity> children,
-        Entity? parent = null
+        List<Entity> children
     )
-        : base(id, stats, abilities, children, parent)
+        : base(id, stats, abilities, children)
 
     {
         if (!stats.Statistics.TryGetValue("Health", out var healthStat))
