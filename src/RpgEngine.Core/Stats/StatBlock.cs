@@ -1,9 +1,10 @@
 namespace RpgEngine.Core;
 
 [Serializable]
-public class StatBlock
+public readonly struct StatBlock(params Statistic[] statistics)
 {
-    public Dictionary<string, Statistic> Statistics { get; set; } = [];
+    public Dictionary<string, Statistic> Statistics { get; init; } = statistics.ToDictionary(s => s.Name);
+
     public Statistic GetStatistic(string name)
     {
         if (Statistics.TryGetValue(name, out var stat))

@@ -1,13 +1,8 @@
 namespace RpgEngine.Core;
 
-public interface IMove<TData> where TData : IMoveData
+public interface IMove
 {
     string Name { get; init;}
-    TData Data { get; init; }
+    IMoveData Data { get; init; }
     GameState Execute(GameState gameState);
-}
-
-public interface IMoveData
-{
-    // Define properties or methods that provide additional data for the move execution
 }

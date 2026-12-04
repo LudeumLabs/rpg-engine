@@ -5,16 +5,29 @@ namespace RpgEngine.Core;
 [Serializable]
 public readonly struct GameState : IEquatable<GameState>
 {
-    public HashSet<Entity> Entities { get; } = [];
+    public readonly HashSet<Entity> Entities = [];
+    public readonly List<Guid[]> TurnOrder = [];
+    public readonly int CurrentTurnIndex = 0;
 
-    public GameState(params Entity[] entities)
+    [NonSerialized]
+    public readonly Dictionary<Guid, Entity> EntityLookup = [];
+
+    public GameState(Entity[] entities, List<Guid[]> turnOrder, int currentTurnIndex)
     {
         Entities = [.. entities];
+        TurnOrder = [.. turnOrder];
+        CurrentTurnIndex = currentTurnIndex;
+        foreach (var entity in entities)
+        {
+            EntityLookup[entity.Id] = entity;
+        }
     }
 
     public bool Equals(GameState other)
     {
-        return Entities.SetEquals(other.Entities);
+        return Entities.SetEquals(other.Entities) &&
+               TurnOrder.SequenceEqual(other.TurnOrder) &&
+               CurrentTurnIndex == other.CurrentTurnIndex;
     }
 
     public override bool Equals(object? obj)
@@ -49,6 +62,24 @@ public readonly struct GameState : IEquatable<GameState>
         {
             hash = hash * 31 + entity.GetHashCode();
         }
+        foreach (var turn in TurnOrder)
+        {
+            foreach (var guid in turn)
+            {
+                hash = hash * 31 + guid.GetHashCode();
+            }
+        }
+
+        hash = hash * 31 + CurrentTurnIndex.GetHashCode();
+
         return hash;
+    }
+}
+
+public static class GameStateExtensions
+{
+    public static GameState IncrementTurn(this GameState s)
+    {
+        return new GameState([.. s.Entities], s.TurnOrder, s.CurrentTurnIndex+1);
     }
 }

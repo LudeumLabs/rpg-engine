@@ -1,52 +1,33 @@
 namespace RpgEngine.Core;
 
-public class GameMaster<TMoveData> where TMoveData : IMoveData
+public class GameMaster(GameState initialState, IActorFactory actorFactory)
 {
-    private GameState currentState;
-    private PriorityQueue<Actor<TMoveData>, int> turnQueue;
-    public uint MaxTurns { get; set; } = 1000;
-    public uint CurrentTurn { get; private set; } = 0;
-
-    public GameMaster(GameState initialState)
-    {
-        currentState = initialState;
-        turnQueue = new PriorityQueue<Actor<TMoveData>, int>();
-        InitializeTurnQueue();
-    }
-
-    void InitializeTurnQueue()
-    {
-        foreach (var actor in currentState.Entities.OfType<Actor<TMoveData>>())
-        {
-            turnQueue.Enqueue(actor, actor.Stats.GetStatistic("Speed").Value);
-        }
-    }
+    internal GameState currentState = initialState;
+    internal IActorFactory actorFactory = actorFactory;
+    internal Dictionary<Guid, IActor> actors = new Dictionary<Guid, IActor>();
 
     public GameState Step()
     {
-        if (turnQueue.Count == 0)
+        var currentActorGuid = currentState.TurnOrder[currentState.CurrentTurnIndex];
+
+        foreach (var guid in currentActorGuid)
         {
-            throw new InvalidOperationException("No actors left to take a turn.");
+            if(!actors.TryGetValue(guid, out IActor? currentActor))
+            {
+                currentActor = actorFactory.CreateActor(
+                currentState.EntityLookup[guid],
+                currentState.EntityLookup[guid].ActorType
+                );
+                actors[guid] = currentActor;
+            }
+
+            var availableMoves = currentActor.GetAvailableMoves(currentState);
+            var selectedMove = currentActor.SelectMove(availableMoves, currentState);
+
+            currentState = selectedMove.Execute(currentState);
         }
 
-        CurrentTurn++;
-        if (CurrentTurn > MaxTurns)
-        {
-            throw new InvalidOperationException("Maximum number of turns exceeded.");
-        }
-
-        var currentActor = turnQueue.Dequeue();
-        var availableMoves = currentActor.GetAvailableMoves(currentState);
-        var selectedMove = currentActor.SelectMove(availableMoves, currentState);
-        var gameState = selectedMove.Execute(currentState);
-        currentState = gameState;
-
-        if (currentActor.Stats.GetStatistic("Health").Value > 0)
-        {
-            turnQueue.Enqueue(currentActor, currentActor.Stats.GetStatistic("Speed").Value + turnQueue.Count);
-        }
-
-        return currentState;
+        return currentState.IncrementTurn();
     }
 
     public void StepFor(int steps)
