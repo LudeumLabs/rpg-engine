@@ -2,37 +2,39 @@ namespace RpgEngine.Core;
 
 public class GameMaster(GameState initialState, IActorFactory actorFactory)
 {
-    internal GameState currentState = initialState;
-    internal IActorFactory actorFactory = actorFactory;
-    internal Dictionary<Guid, IActor> actors = new Dictionary<Guid, IActor>();
+    private GameState currentState = initialState;
+
+    public GameState CurrentState => currentState;
 
     public GameState Step()
     {
-        var currentActorGuid = currentState.TurnOrder[currentState.CurrentTurnIndex];
-
-        foreach (var guid in currentActorGuid)
+        if (currentState.TurnOrder.Count == 0)
         {
-            if(!actors.TryGetValue(guid, out IActor? currentActor))
-            {
-                currentActor = actorFactory.CreateActor(
-                currentState.EntityLookup[guid],
-                currentState.EntityLookup[guid].ActorType
-                );
-                actors[guid] = currentActor;
-            }
-
-            var availableMoves = currentActor.GetAvailableMoves(currentState);
-            var selectedMove = currentActor.SelectMove(availableMoves, currentState);
-
-            currentState = selectedMove.Execute(currentState);
+            throw new InvalidOperationException("No turns are configured.");
         }
 
-        return currentState.IncrementTurn();
+        var turnGroup = currentState.TurnOrder[
+            currentState.CurrentTurnIndex % currentState.TurnOrder.Count
+        ];
+        var nextState = currentState;
+
+        foreach (var guid in turnGroup)
+        {
+            var entity = nextState.EntityLookup[guid];
+            var actor = actorFactory.CreateActor(entity, entity.ActorType);
+            var availableMoves = actor.GetAvailableMoves(nextState);
+            var selectedMove = actor.SelectMove(availableMoves, nextState);
+            nextState = selectedMove.Execute(nextState);
+        }
+
+        currentState = nextState.IncrementTurn();
+        return currentState;
     }
 
     public void StepFor(int steps)
     {
-        for (int i = 0; i < steps; i++)
+        ArgumentOutOfRangeException.ThrowIfNegative(steps);
+        for (var i = 0; i < steps; i++)
         {
             Step();
         }

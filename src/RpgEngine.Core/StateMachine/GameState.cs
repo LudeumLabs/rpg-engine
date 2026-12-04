@@ -1,33 +1,91 @@
+using System.Collections.ObjectModel;
 using System.Text;
 
 namespace RpgEngine.Core;
 
 [Serializable]
-public readonly struct GameState : IEquatable<GameState>
+public sealed class GameState : IEquatable<GameState>
 {
-    public readonly HashSet<Entity> Entities = [];
-    public readonly List<Guid[]> TurnOrder = [];
-    public readonly int CurrentTurnIndex = 0;
+    private readonly Entity[] entities;
+    private readonly Guid[][] turnOrder;
+    private readonly ReadOnlyCollection<Entity> readOnlyEntities;
+    private readonly ReadOnlyCollection<IReadOnlyList<Guid>> readOnlyTurnOrder;
+    private readonly ReadOnlyDictionary<Guid, Entity> entityLookup;
 
-    [NonSerialized]
-    public readonly Dictionary<Guid, Entity> EntityLookup = [];
+    public IReadOnlyCollection<Entity> Entities => readOnlyEntities;
+    public IReadOnlyList<IReadOnlyList<Guid>> TurnOrder => readOnlyTurnOrder;
+    public IReadOnlyDictionary<Guid, Entity> EntityLookup => entityLookup;
+    public int CurrentTurnIndex { get; }
 
-    public GameState(Entity[] entities, List<Guid[]> turnOrder, int currentTurnIndex)
+    public GameState(
+        IEnumerable<Entity> entities,
+        IEnumerable<IEnumerable<Guid>> turnOrder,
+        int currentTurnIndex
+    )
     {
-        Entities = [.. entities];
-        TurnOrder = [.. turnOrder];
-        CurrentTurnIndex = currentTurnIndex;
-        foreach (var entity in entities)
+        ArgumentNullException.ThrowIfNull(entities);
+        ArgumentNullException.ThrowIfNull(turnOrder);
+        ArgumentOutOfRangeException.ThrowIfNegative(currentTurnIndex);
+
+        this.entities = entities.ToArray();
+        var entityLookup = new Dictionary<Guid, Entity>();
+        foreach (var entity in this.entities)
         {
-            EntityLookup[entity.Id] = entity;
+            if (!entityLookup.TryAdd(entity.Id, entity))
+            {
+                throw new ArgumentException($"Duplicate entity ID '{entity.Id}'.", nameof(entities));
+            }
         }
+
+        this.turnOrder = turnOrder.Select(group => group.ToArray()).ToArray();
+        foreach (var guid in this.turnOrder.SelectMany(group => group))
+        {
+            if (!entityLookup.ContainsKey(guid))
+            {
+                throw new ArgumentException(
+                    $"Turn order references unknown entity ID '{guid}'.",
+                    nameof(turnOrder)
+                );
+            }
+        }
+
+        this.entityLookup = new ReadOnlyDictionary<Guid, Entity>(entityLookup);
+        readOnlyEntities = Array.AsReadOnly(this.entities);
+        readOnlyTurnOrder = Array.AsReadOnly(
+            this.turnOrder
+                .Select(group => (IReadOnlyList<Guid>)Array.AsReadOnly(group))
+                .ToArray()
+        );
+        CurrentTurnIndex = currentTurnIndex;
     }
 
-    public bool Equals(GameState other)
+    public GameState WithEntity(Entity entity)
     {
-        return Entities.SetEquals(other.Entities) &&
-               TurnOrder.SequenceEqual(other.TurnOrder) &&
-               CurrentTurnIndex == other.CurrentTurnIndex;
+        var updatedEntities = entities.ToArray();
+        var entityIndex = Array.FindIndex(updatedEntities, existing => existing.Id == entity.Id);
+        if (entityIndex < 0)
+        {
+            throw new KeyNotFoundException($"Entity '{entity.Id}' is not in this game state.");
+        }
+
+        updatedEntities[entityIndex] = entity;
+        return new GameState(updatedEntities, turnOrder, CurrentTurnIndex);
+    }
+
+    public GameState IncrementTurn()
+    {
+        return new GameState(entities, turnOrder, checked(CurrentTurnIndex + 1));
+    }
+
+    public bool Equals(GameState? other)
+    {
+        return other is not null
+            && entities.ToHashSet().SetEquals(other.entities)
+            && turnOrder.Length == other.turnOrder.Length
+            && turnOrder
+                .Zip(other.turnOrder)
+                .All(pair => pair.First.SequenceEqual(pair.Second))
+            && CurrentTurnIndex == other.CurrentTurnIndex;
     }
 
     public override bool Equals(object? obj)
@@ -35,51 +93,46 @@ public readonly struct GameState : IEquatable<GameState>
         return obj is GameState other && Equals(other);
     }
 
-    public override string ToString()
+    public static bool operator ==(GameState? left, GameState? right)
     {
-        StringBuilder sb = new StringBuilder();
-        foreach (var entity in Entities)
-        {
-            sb.AppendLine($"- {entity}");
-        }
-        return sb.ToString();
+        return Equals(left, right);
     }
 
-    public static bool operator ==(GameState left, GameState right)
-    {
-        return left.Equals(right);
-    }
-
-    public static bool operator !=(GameState left, GameState right)
+    public static bool operator !=(GameState? left, GameState? right)
     {
         return !(left == right);
     }
 
     public override int GetHashCode()
     {
-        int hash = 17;
-        foreach (var entity in Entities)
+        var entityHash = 0;
+        foreach (var entity in entities)
         {
-            hash = hash * 31 + entity.GetHashCode();
+            entityHash += entity.GetHashCode();
         }
-        foreach (var turn in TurnOrder)
+
+        var hash = new HashCode();
+        hash.Add(entities.Length);
+        hash.Add(entityHash);
+        foreach (var group in turnOrder)
         {
-            foreach (var guid in turn)
+            hash.Add(group.Length);
+            foreach (var guid in group)
             {
-                hash = hash * 31 + guid.GetHashCode();
+                hash.Add(guid);
             }
         }
-
-        hash = hash * 31 + CurrentTurnIndex.GetHashCode();
-
-        return hash;
+        hash.Add(CurrentTurnIndex);
+        return hash.ToHashCode();
     }
-}
 
-public static class GameStateExtensions
-{
-    public static GameState IncrementTurn(this GameState s)
+    public override string ToString()
     {
-        return new GameState([.. s.Entities], s.TurnOrder, s.CurrentTurnIndex+1);
+        var builder = new StringBuilder();
+        foreach (var entity in entities)
+        {
+            builder.AppendLine($"- {entity}");
+        }
+        return builder.ToString();
     }
 }
