@@ -54,8 +54,6 @@ public class GameMaster<TMoveData> where TMoveData : IMoveData
         for (int i = 0; i < steps; i++)
         {
             Step();
-            Console.WriteLine($"Turn {CurrentTurn} completed.");
-            Console.WriteLine($"{currentState}");
         }
     }
 }
